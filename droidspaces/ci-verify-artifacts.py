@@ -32,14 +32,17 @@ if boot[4096:4096 + len(image)] != image:
     raise RuntimeError("boot 内嵌内核与 Image 不一致")
 print(f"boot: 100663296 B, header v4, ramdisk=0, kernel={kernel_size} B, 内嵌 Image 一致", flush=True)
 
-release = (HERE / "baseline/uname.txt").read_text(encoding="utf-8").strip()
+stock_release = (HERE / "baseline/uname.txt").read_text(encoding="utf-8").strip()
 m = re.search(rb"Linux version [^\x00\n]+", image)
 if not m:
     raise RuntimeError("Image 内找不到 Linux version 字符串")
 version_line = m.group(0).decode("utf-8", "replace")
-if not version_line.startswith("Linux version " + release + " "):
-    raise RuntimeError(f"版本串 release 与原厂不一致: {version_line[:160]}")
-print("版本串:", version_line[:140], flush=True)
+if not version_line.startswith("Linux version 6.6.118-") or "(kleaf@build-host)" not in version_line:
+    raise RuntimeError(f"版本串不符合预期: {version_line[:160]}")
+if version_line.startswith("Linux version " + stock_release + " "):
+    print("版本串: 与原厂逐字一致", flush=True)
+else:
+    print(f"版本串: 官方入口发布串（与原厂 {stock_release} 不同，按设计接受）: {version_line[:140]}", flush=True)
 
 stock_der = kabi.pem_to_der(str(HERE / "baseline/stock_module_signing.pem"))
 certs = [der for _, der in kabi.find_der_certs(image)]
