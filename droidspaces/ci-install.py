@@ -121,6 +121,25 @@ def edit_defconfig(tree: Path):
     print(f"  {tree.name} 原厂证书已放入 {CERT_REL}", flush=True)
 
 
+KMI_SYMBOLS = ("from_kuid", "from_kuid_munged")
+
+
+def add_kmi_symbols(tree: Path):
+    """把 USER_NS 新增导出符号加入 OnePlus 专属 KMI 白名单，供未签名模块使用。"""
+    p = tree / "android/abi_gki_aarch64_oplus"
+    if not p.is_file():
+        raise RuntimeError("找不到 KMI 符号列表: " + str(p))
+    lines = p.read_text(encoding="utf-8").splitlines()
+    present = {l.strip() for l in lines}
+    added = [s for s in KMI_SYMBOLS if s not in present]
+    for s in added:
+        lines.append("  " + s)
+    if added:
+        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    shutil.copy2(p, REPORT / f"{tree.name}-abi_gki_aarch64_oplus")
+    print(f"  {tree.name} KMI 符号列表追加: {added or '无需变更'}", flush=True)
+
+
 for name, tree in TREES.items():
     print(f"== 处理 {name} 树", flush=True)
     for patch_file in sorted(PATCH_DIR.glob("*.patch")):
@@ -128,6 +147,7 @@ for name, tree in TREES.items():
             continue
         apply_patch(tree, patch_file, f"{name}-{patch_file.name}.log")
     edit_defconfig(tree)
+    add_kmi_symbols(tree)
 
 # 跳过 16K 主内核目标：仅改目标枚举，不碰内核配置（KSU_SKIP_16K=1 才生效）
 skip = PATCH_DIR / "skip-16k.patch"
